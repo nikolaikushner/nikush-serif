@@ -1,0 +1,12 @@
+FONTLOG for Nikush Serif
+
+0.100 renamed from the working name "Vibe Serif" before first publication.
+
+0.100 (2026-12-01)
+- First release. Derived from Source Serif 4 version 4.005 (Adobe, OFL 1.1).
+- Re-cut weight axis: 400-700 mapped linearly from upstream 430-700.
+- Re-cut optical-size axis: 8-48 (default 16) mapped from upstream 9-32 (default 17).
+- Scaled outlines so cap height is 700 units.
+- Unified vertical metrics (typo = hhea = win, USE_TYPO_METRICS on).
+- Dropped Greek; kept Latin and Cyrillic.
+- New names, STAT table, named instances and web subsets.
