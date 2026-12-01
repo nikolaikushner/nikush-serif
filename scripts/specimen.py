@@ -35,7 +35,7 @@ def main() -> None:
             rows.append((font, line, fill, round(size * lead), features))
         rows.append((None, "", fill, gap, None))
 
-    add(ROMAN, 34, 600, "NIKUSH SERIF  ·  VERSION 0.100", MUTED, gap=30, features=["case"])
+    add(ROMAN, 34, 600, "NIKUSH SERIF  ·  VERSION 0.110", MUTED, gap=30, features=["case"])
     add(ROMAN, 170, 500, "Say what you like", lead=1.12)
     add(ITALIC, 170, 500, "Скажы, што любіш", lead=1.12, gap=60)
     add(
@@ -58,10 +58,11 @@ def main() -> None:
     for opsz in (8, 16, 48):
         add(ROMAN, 112, 400, "Raggedy quick fjords · Жизнь", opsz=opsz, lead=1.15)
     rows.append((None, "", INK, 46, None))
-    add(ROMAN, 30, 600, "BELARUSIAN · UKRAINIAN · POLISH", MUTED, gap=24, features=["case"])
+    add(ROMAN, 30, 600, "BELARUSIAN · UKRAINIAN · POLISH · GEORGIAN", MUTED, gap=24, features=["case"])
     add(ROMAN, 52, 400, "У рудога вераб’я ў сховішчы пад фатэлем ляжаць нейкія гаючыя зёлкі.", lead=1.5)
     add(ROMAN, 52, 400, "Чуєш їх, доцю, га? Кумедна ж ти, прощайся без ґольфів!", lead=1.5)
     add(ROMAN, 52, 400, "Pchnąć w tę łódź jeża lub ośm skrzyń fig. Zażółć gęślą jaźń.", lead=1.5)
+    add(ROMAN, 52, 400, "აბგდევზთიკლმნოპჟრსტუფქღყშჩცძწჭხჯჰ · ᲡᲐᲥᲐᲠᲗᲕᲔᲚᲝ", lead=1.5)
     add(ITALIC, 96, 500, "Ўў Іі Ґґ Єє Її Ąą Ęę Łł Śś Żż", lead=1.35)
     rows.append((None, "", INK, 46, None))
     add(ROMAN, 30, 600, "FIGURES", MUTED, gap=24, features=["case"])

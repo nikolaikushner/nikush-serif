@@ -15,6 +15,7 @@ Outputs:
 """
 from __future__ import annotations
 
+import math
 import os
 import sys
 from pathlib import Path
@@ -30,21 +31,27 @@ from fontTools.ttLib.scaleUpem import scale_upem
 from fontTools.ttLib.tables import ttProgram
 from fontTools.ttLib.tables._f_v_a_r import NamedInstance
 from fontTools.varLib import instancer
+from fontTools.varLib.hvar import add_HVAR
 
 ROOT = Path(__file__).resolve().parent.parent
 UPSTREAM = ROOT / "sources" / "upstream" / "source-serif-4"
+GEORGIAN_SRC = ROOT / "sources" / "upstream" / "noto-serif-georgian" / "NotoSerifGeorgian[wdth,wght].ttf"
 OUT_VAR = ROOT / "fonts" / "variable"
 OUT_WEB = ROOT / "fonts" / "webfonts"
 
 FAMILY = "Nikush Serif"
 PS_FAMILY = "NikushSerif"
-VERSION = "0.100"
+VERSION = "0.110"
 VENDOR = "NKSH"
 COPYRIGHT = (
     "Copyright 2026 The Nikush Serif Project Authors (https://github.com/nikolaikushner/nikush-serif). "
-    "Portions Copyright 2014 - 2023 Adobe (http://www.adobe.com/)."
+    "Portions Copyright 2014 - 2023 Adobe (http://www.adobe.com/). "
+    "Georgian portions Copyright 2022 The Noto Project Authors (https://github.com/notofonts/georgian)."
 )
-DESIGNER = "Nikolai Kushner. Based on Source Serif 4 by Frank Grießhammer (Adobe)."
+DESIGNER = (
+    "Nikolai Kushner. Based on Source Serif 4 by Frank Grießhammer (Adobe); "
+    "Georgian from Noto Serif Georgian (The Noto Project Authors)."
+)
 LICENSE_TEXT = (
     "This Font Software is licensed under the SIL Open Font License, Version 1.1. "
     "This license is available with a FAQ at: https://openfontlicense.org"
@@ -72,6 +79,17 @@ DESIGN = {
     "scale": 700 / 670,
 }
 
+# Georgian comes from Noto Serif Georgian (OFL), fitted to Nikush Serif:
+GEORGIAN = {
+    # Noto weights whose average stroke matches Nikush 400 and 700 after scaling.
+    "wght": (377, 377, 628),
+    # Georgian round letters (548 with overshoot) brought to Nikush's x-height (519).
+    "scale": 519 / 548,
+    # Georgian has no italic tradition: the italic gets it slanted to Nikush's 12 degrees.
+    "italic_angle": 12.0,
+}
+GEORGIAN_RANGES = [(0x10A0, 0x10FF), (0x1C90, 0x1CBF), (0x2D00, 0x2D2F)]
+
 WEIGHTS = [(400, "Regular"), (500, "Medium"), (600, "SemiBold"), (700, "Bold")]
 OPSZ_STOPS = [(8, "8pt"), (16, "16pt"), (48, "48pt")]
 
@@ -88,6 +106,7 @@ WEB_SUBSETS = {
     "latin-ext": "U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, "
     "U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, "
     "U+2C60-2C7F, U+A720-A7FF",
+    "georgian": "U+0589, U+10A0-10FF, U+1C90-1CBA, U+1CBD-1CBF, U+205A, U+2D00-2D2F, U+2E31",
     "latin": "U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, "
     "U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD",
 }
@@ -139,6 +158,56 @@ def rescale(font: TTFont) -> None:
     upem = font["head"].unitsPerEm
     scale_upem(font, round(upem * DESIGN["scale"]))
     font["head"].unitsPerEm = upem
+
+
+def add_georgian(font: TTFont, italic: bool) -> None:
+    """Merge Noto Serif Georgian's letters into the variable font, fitted in size and weight."""
+    geo = TTFont(GEORGIAN_SRC)
+    instancer.instantiateVariableFont(geo, {"wdth": 100, "wght": GEORGIAN["wght"]}, inplace=True)
+    if "avar" in geo:
+        del geo["avar"]
+    upem = geo["head"].unitsPerEm
+    scale_upem(geo, round(upem * GEORGIAN["scale"]))
+
+    slant = math.tan(math.radians(GEORGIAN["italic_angle"])) if italic else 0.0
+    src_glyf, src_gvar, src_hmtx = geo["glyf"], geo["gvar"], geo["hmtx"]
+    glyf, gvar, hmtx = font["glyf"], font["gvar"], font["hmtx"]
+    order = list(font.getGlyphOrder())
+    classes = font["GDEF"].table.GlyphClassDef.classDefs
+    cmaps = [t for t in font["cmap"].tables if t.isUnicode()]
+
+    for cp, name in sorted(geo.getBestCmap().items()):
+        if not any(lo <= cp <= hi for lo, hi in GEORGIAN_RANGES):
+            continue
+        if name not in glyf:
+            glyph = src_glyf[name]
+            variations = src_gvar.variations.get(name, [])
+            if slant and glyph.numberOfContours > 0:
+                coords, ctrl = src_glyf._getCoordinatesAndControls(name, src_hmtx.metrics, None)
+                for tv in variations:
+                    tv.calcInferredDeltas(coords, ctrl.endPts)
+                    tv.coordinates = [
+                        None if d is None else (d[0] + d[1] * slant, d[1]) for d in tv.coordinates
+                    ]
+                glyph.coordinates.transform(((1, 0), (slant, 1)))
+                glyph.coordinates.toInt()
+            for tv in variations:
+                tv.roundDeltas()
+            glyph.recalcBounds(src_glyf)
+            glyf.glyphs[name] = glyph
+            gvar.variations[name] = variations
+            hmtx[name] = (src_hmtx[name][0], getattr(glyph, "xMin", 0))
+            classes[name] = 1
+            order.append(name)
+        for table in cmaps:
+            table.cmap[cp] = name
+
+    font.setGlyphOrder(order)
+    glyf.glyphOrder = order
+    if "HVAR" in font:
+        del font["HVAR"]
+    add_HVAR(font)
+    font["OS/2"].recalcUnicodeRanges(font)
 
 
 def glyph_top(font: TTFont, chars: str) -> int:
@@ -243,6 +312,7 @@ def build_one(src: Path, italic: bool) -> Path:
     subset(font, keep)
     recut_axes(font)
     rescale(font)
+    add_georgian(font, italic)
     set_names(font, italic)
     set_metrics(font, italic)
     set_rendering(font)

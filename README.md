@@ -9,7 +9,7 @@ free for anyone to use.
 - **Languages:** English, Belarusian (Ў ў, І і, ʼ), Ukrainian (Ґ ґ, Є є, І і, Ї ї, ʼ),
   Polish (Ą ą, Ć ć, Ę ę, Ł ł, Ń ń, Ó ó, Ś ś, Ź ź, Ż ż), Russian, plus most other
   languages written in Latin (including Vietnamese) or Cyrillic (Bulgarian, Serbian,
-  Macedonian, Kazakh and more)
+  Macedonian, Kazakh and more), and Georgian (Mkhedruli letters and Mtavruli capitals)
 - **Styles:** Roman and Italic, each a variable font
 - **Axes:** weight `wght` 400–700 · optical size `opsz` 8–48
 - **Named weights:** Regular 400, Medium 500, SemiBold 600, Bold 700
@@ -34,7 +34,7 @@ body { font-family: "Nikush Serif", Georgia, serif; font-optical-sizing: auto; }
 ```
 
 The stylesheet splits each style into `latin`, `latin-ext`, `cyrillic`,
-`cyrillic-ext` and `vietnamese` files with `unicode-range`, so a page only
+`cyrillic-ext`, `georgian` and `vietnamese` files with `unicode-range`, so a page only
 downloads the scripts it shows (about 100 KB for English, 175 KB for English
 and Russian). Browsers set the optical size from the font size on their own;
 override it with `font-variation-settings: "opsz" 32` when needed.
@@ -98,10 +98,25 @@ steadier, more even text face:
 | Display contrast | hairline display cut at 60 pt | stops at a moderate-contrast cut, so headlines stay calm |
 | Optical-size default | 20 | 16 (the text cut), mapped to the 8–48 range |
 | Vertical metrics | differ by platform | one set (typo = hhea = win, `USE_TYPO_METRICS`): same line box everywhere |
-| Coverage | + Greek | Latin and Cyrillic only, smaller files |
+| Coverage | + Greek | Latin, Cyrillic and Georgian; no Greek |
 
 Every change is a number in the `DESIGN` table at the top of
 [`scripts/build.py`](scripts/build.py).
+
+### Georgian
+
+The Georgian letters come from [Noto Serif Georgian](https://github.com/notofonts/georgian)
+by the Noto Project Authors (also SIL OFL 1.1), merged into both variable fonts and
+fitted to Nikush Serif:
+
+- **Size:** scaled to 94.7% so Georgian round letters sit at Nikush's x-height.
+- **Weight:** Noto weights 377–628 are mapped onto Nikush 400–700, so the average
+  stroke matches the Latin and Cyrillic at every weight.
+- **Italic:** Georgian has no italic tradition, so the italic font carries the upright
+  Georgian slanted to the same 12°.
+- Georgian follows the weight axis but not optical size, and has no kerning of its own.
+
+The numbers are in the `GEORGIAN` table in [`scripts/build.py`](scripts/build.py).
 
 ## Build
 
@@ -114,8 +129,9 @@ python3 scripts/build.py      # fonts/variable/ and fonts/webfonts/
 python3 scripts/specimen.py   # docs/specimen.png
 ```
 
-The upstream fonts it reads are in `sources/upstream/source-serif-4/`
-(Source Serif 4.005, variable TTFs from the `release` branch).
+The upstream fonts it reads are in `sources/upstream/`: Source Serif 4.005
+(variable TTFs from the `release` branch) and Noto Serif Georgian 2.003 (variable
+TTF from `google/fonts`).
 
 ## License
 

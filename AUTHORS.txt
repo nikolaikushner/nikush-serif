@@ -2,3 +2,5 @@
 Nikolai (Mikalai) Kushner
 # Upstream: Source Serif 4
 Adobe (Frank Grießhammer, design)
+# Upstream for Georgian: Noto Serif Georgian
+The Noto Project Authors

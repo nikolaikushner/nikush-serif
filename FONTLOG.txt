@@ -1,5 +1,12 @@
 FONTLOG for Nikush Serif
 
+0.110 (2026-12-01)
+- Added Georgian (Mkhedruli, Mtavruli capitals, Nuskhuri and Asomtavruli) from
+  Noto Serif Georgian 2.003 (The Noto Project Authors, OFL 1.1): scaled to 94.7%
+  to match the x-height, Noto wght 377-628 mapped onto 400-700 to match stroke
+  weight, slanted 12 degrees in the italic.
+- New "georgian" web subset.
+
 0.100 renamed from the working name "Vibe Serif" before first publication.
 
 0.100 (2026-12-01)
