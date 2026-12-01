@@ -6,8 +6,10 @@ free for anyone to use.
 
 ![Nikush Serif specimen](docs/specimen.png)
 
-- **Scripts:** Latin (including Vietnamese and most European languages) and Cyrillic
-  (Russian, Ukrainian, Belarusian, Bulgarian, Serbian, Macedonian and more)
+- **Languages:** English, Belarusian (Ў ў, І і, ʼ), Ukrainian (Ґ ґ, Є є, І і, Ї ї, ʼ),
+  Polish (Ą ą, Ć ć, Ę ę, Ł ł, Ń ń, Ó ó, Ś ś, Ź ź, Ż ż), Russian, plus most other
+  languages written in Latin (including Vietnamese) or Cyrillic (Bulgarian, Serbian,
+  Macedonian, Kazakh and more)
 - **Styles:** Roman and Italic, each a variable font
 - **Axes:** weight `wght` 400–700 · optical size `opsz` 8–48
 - **Named weights:** Regular 400, Medium 500, SemiBold 600, Bold 700
