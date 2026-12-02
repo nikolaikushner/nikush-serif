@@ -22,6 +22,7 @@ from pathlib import Path
 # 1796169600 = 2026-12-02T00:00:00Z, the 0.200 release date.
 os.environ.setdefault("SOURCE_DATE_EPOCH", "1796169600")
 
+from fontTools.cu2qu import curves_to_quadratic
 from fontTools.misc.timeTools import timestampSinceEpoch
 from fontTools.otlLib import builder as otl
 from fontTools.otlLib.builder import buildStatTable
@@ -31,6 +32,8 @@ from fontTools.ttLib.scaleUpem import scale_upem
 from fontTools.ttLib.tables import otTables as ot
 from fontTools.ttLib.tables import ttProgram
 from fontTools.ttLib.tables._f_v_a_r import NamedInstance
+from fontTools.ttLib.tables._g_l_y_f import GlyphCoordinates
+from fontTools.ttLib.tables.TupleVariation import TupleVariation
 from fontTools.varLib import instancer
 from fontTools.varLib.hvar import add_HVAR
 
@@ -41,7 +44,7 @@ OUT_WEB = ROOT / "fonts" / "webfonts"
 
 FAMILY = "Piaro Serif"
 PS_FAMILY = "PiaroSerif"
-VERSION = "0.220"
+VERSION = "0.230"
 VENDOR = "NKSH"
 COPYRIGHT = (
     "Copyright 2026 The Piaro Serif Project Authors (https://github.com/nikolaikushner/piaro-serif). "
@@ -80,6 +83,10 @@ DESIGN = {
     "one_flag_droop": 95,
     "one_flag_reach": 0.2,
     "zero_width": 0.86,
+    # Signature. The short mark on the Belarusian and Russian letters (the breve of
+    # u-short and i-short) is drawn as one flick of a pen: thin where the pen
+    # lands on the left, swelling to the right. Piaro means pen.
+    "pen_flick_breve": True,
     # Arrows. Typing -> or <- gives a real arrow, handy for "word -> translation".
     # It is its own feature (calt), so it can be switched off without losing
     # the fi and fl ligatures.
@@ -315,6 +322,74 @@ def narrow_zero(pts, ends):
     return out
 
 
+def pen_flick(x0, y0, x1, y1, shear):
+    """Outline of a pen flick filling the box: (start point, cubic segments and lines)."""
+    w, h = x1 - x0, y1 - y0
+    x0, x1 = x0 - 0.04 * w, x1 + 0.08 * w
+    w = x1 - x0
+    cx = x0 + 0.46 * w
+    P = lambda x, y: (x + shear * (y - (y0 + h / 2)), y)
+    start = P(x0, y1 - 0.12 * h)
+    return start, [
+        ("curve", P(x0 + 0.08 * w, y0 + 0.2 * h), P(cx - 0.2 * w, y0), P(cx, y0)),
+        ("curve", P(cx + 0.32 * w, y0), P(x1 - 0.02 * w, y0 + 0.42 * h), P(x1, y1 - 0.02 * h)),
+        ("line", P(x1 - 0.2 * w, y1)),
+        ("curve", P(x1 - 0.24 * w, y0 + 0.72 * h), P(cx + 0.2 * w, y0 + 0.5 * h), P(cx + 0.02 * w, y0 + 0.5 * h)),
+        ("curve", P(cx - 0.2 * w, y0 + 0.5 * h), P(x0 + 0.1 * w, y0 + 0.62 * h), start),
+    ]
+
+
+def redraw(font: TTFont, name: str, outline) -> None:
+    """Replace a one-contour glyph by a new drawing, in every weight.
+
+    `outline(x0, y0, x1, y1)` gets the box of the old drawing in one weight and
+    returns the new outline. Curves are converted for both weights together, so
+    the weights stay compatible.
+    """
+    glyph = font["glyf"][name]
+    (tv,) = font["gvar"].variations[name]
+    old = list(glyph.coordinates)
+    area = sum(old[i][0] * old[(i + 1) % len(old)][1] - old[(i + 1) % len(old)][0] * old[i][1] for i in range(len(old)))
+    drawings = []
+    for scale in (0, 1):
+        pts = [(x + scale * tv.coordinates[i][0], y + scale * tv.coordinates[i][1]) for i, (x, y) in enumerate(old)]
+        xs, ys = [p[0] for p in pts], [p[1] for p in pts]
+        drawings.append(outline(min(xs), min(ys), max(xs), max(ys)))
+    masters = [[(d[0], True)] for d in drawings]
+    for segs in zip(*(d[1] for d in drawings)):
+        if segs[0][0] == "line":
+            for m, seg in zip(masters, segs):
+                m.append((seg[1], True))
+            continue
+        cubics = [[m[-1][0], seg[1], seg[2], seg[3]] for m, seg in zip(masters, segs)]
+        for m, spline in zip(masters, curves_to_quadratic(cubics, [0.4] * len(cubics))):
+            m.extend((pt, False) for pt in spline[1:-1])
+            m.append((spline[-1], True))
+    for m in masters:
+        m.pop()  # the last point is the start again
+    new_area = sum(masters[0][i][0][0] * masters[0][(i + 1) % len(masters[0])][0][1]
+                   - masters[0][(i + 1) % len(masters[0])][0][0] * masters[0][i][0][1] for i in range(len(masters[0])))
+    if (new_area > 0) != (area > 0):  # keep the winding direction of the original
+        masters = [list(reversed(m)) for m in masters]
+    base = [(round(x), round(y)) for (x, y), _ in masters[0]]
+    far = [(round(x), round(y)) for (x, y), _ in masters[1]]
+    glyph.coordinates = GlyphCoordinates(base)
+    glyph.flags = bytearray(1 if on else 0 for _, on in masters[0])
+    glyph.endPtsOfContours = [len(base) - 1]
+    glyph.numberOfContours = 1
+    font["gvar"].variations[name] = [TupleVariation(
+        dict(tv.axes), [(fx - bx, fy - by) for (bx, by), (fx, fy) in zip(base, far)] + [(0, 0)] * 4)]
+    glyph.recalcBounds(font["glyf"])
+    font["hmtx"][name] = (font["hmtx"][name][0], glyph.xMin)
+
+
+def pen_flick_breve(font: TTFont, italic: bool) -> None:
+    shear = 0.12 if italic else 0.0
+    for name in ("brevecombcy", "brevecombcy.case"):
+        if name in font["glyf"].glyphs:
+            redraw(font, name, lambda x0, y0, x1, y1: pen_flick(x0, y0, x1, y1, shear))
+
+
 def clear_look_alikes(font: TTFont) -> None:
     for name, edit in (("one", clear_one), ("zero", narrow_zero)):
         for suffix, tabular in ((".lf", False), (".tf", True)):
@@ -455,6 +530,8 @@ def build_one(src: Path, italic: bool) -> Path:
     recut_weight(font)
     rescale(font)
     add_tracking(font, DESIGN["tracking"])
+    if DESIGN["pen_flick_breve"]:
+        pen_flick_breve(font, italic)
     clear_look_alikes(font)
     add_arrows(font)
     set_names(font, italic)

@@ -34,7 +34,7 @@ def main() -> None:
             rows.append((font, line, fill, round(size * lead), features))
         rows.append((None, "", fill, gap, None))
 
-    add(ROMAN, 34, 600, "PIARO SERIF  ·  VERSION 0.220", MUTED, gap=30, features=["case"])
+    add(ROMAN, 34, 600, "PIARO SERIF  ·  VERSION 0.230", MUTED, gap=30, features=["case"])
     add(ROMAN, 170, 500, "Say what you like", lead=1.12)
     add(ITALIC, 170, 500, "Скажы, што любіш", lead=1.12, gap=60)
     add(

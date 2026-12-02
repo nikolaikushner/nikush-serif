@@ -31,7 +31,10 @@ a pen, the tool of both study and craft. By Nikolai Kushner, free for anyone to 
 | Arrows from `->` and `<-` | "word → translation" pairs can be typed on any keyboard |
 | A true italic | Examples and translations stand apart from the main text |
 
-Each of these is a number in the `DESIGN` table at the top of
+One detail is a signature: the short mark on **ў** and **й** is drawn as a single
+flick of a pen, thin where the pen lands and swelling to the right.
+
+Each of these is a setting in the `DESIGN` table at the top of
 [`scripts/build.py`](scripts/build.py).
 
 ## Use it
