@@ -1,4 +1,4 @@
-Copyright 2026 The Nikush Serif Project Authors (https://github.com/nikolaikushner/nikush-serif)
+Copyright 2026 The Piaro Serif Project Authors (https://github.com/nikolaikushner/piaro-serif)
 
 Portions Copyright 2011 The Alegreya Project Authors
 (https://github.com/huertatipografica/Alegreya)

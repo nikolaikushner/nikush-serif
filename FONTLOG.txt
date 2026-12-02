@@ -1,4 +1,14 @@
-FONTLOG for Nikush Serif
+FONTLOG for Piaro Serif
+
+0.220 (2026-12-02)
+- Renamed from Nikush Serif to Piaro Serif (piaro, Belarusian for a pen).
+  Font files, CSS family name and file names change accordingly.
+
+0.210 (2026-12-02)
+- Figure one redrawn with a long drooping flag and no right overhang, so it
+  cannot be read as a capital I; figure zero narrowed to a clear oval with the
+  same stroke weight, so it cannot be read as a capital O. Lining and tabular.
+- Typing -> or <- gives an arrow (calt feature, on by default).
 
 0.200 (2026-12-02)
 - Rebuilt on a new upstream (Alegreya 2.009, OFL 1.1) for a warmer, calligraphic

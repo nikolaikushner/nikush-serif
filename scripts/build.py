@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build Nikush Serif.
+"""Build Piaro Serif.
 
 This script is the whole "source" of the family: it reads the upstream
 variable fonts in sources/upstream/ and applies every design decision listed
@@ -8,9 +8,9 @@ in DESIGN below, so the result is reproducible from a clean checkout.
     python3 scripts/build.py
 
 Outputs:
-    fonts/variable/NikushSerif[wght].ttf
-    fonts/variable/NikushSerif-Italic[wght].ttf
-    fonts/webfonts/*.woff2 + fonts/webfonts/nikush-serif.css
+    fonts/variable/PiaroSerif[wght].ttf
+    fonts/variable/PiaroSerif-Italic[wght].ttf
+    fonts/webfonts/*.woff2 + fonts/webfonts/piaro-serif.css
 """
 from __future__ import annotations
 
@@ -23,25 +23,28 @@ from pathlib import Path
 os.environ.setdefault("SOURCE_DATE_EPOCH", "1796169600")
 
 from fontTools.misc.timeTools import timestampSinceEpoch
+from fontTools.otlLib import builder as otl
 from fontTools.otlLib.builder import buildStatTable
 from fontTools.subset import Options, Subsetter
 from fontTools.ttLib import TTFont, newTable
 from fontTools.ttLib.scaleUpem import scale_upem
+from fontTools.ttLib.tables import otTables as ot
 from fontTools.ttLib.tables import ttProgram
 from fontTools.ttLib.tables._f_v_a_r import NamedInstance
 from fontTools.varLib import instancer
+from fontTools.varLib.hvar import add_HVAR
 
 ROOT = Path(__file__).resolve().parent.parent
 UPSTREAM = ROOT / "sources" / "upstream" / "alegreya"
 OUT_VAR = ROOT / "fonts" / "variable"
 OUT_WEB = ROOT / "fonts" / "webfonts"
 
-FAMILY = "Nikush Serif"
-PS_FAMILY = "NikushSerif"
-VERSION = "0.200"
+FAMILY = "Piaro Serif"
+PS_FAMILY = "PiaroSerif"
+VERSION = "0.220"
 VENDOR = "NKSH"
 COPYRIGHT = (
-    "Copyright 2026 The Nikush Serif Project Authors (https://github.com/nikolaikushner/nikush-serif). "
+    "Copyright 2026 The Piaro Serif Project Authors (https://github.com/nikolaikushner/piaro-serif). "
     "Portions Copyright 2011 The Alegreya Project Authors (https://github.com/huertatipografica/Alegreya)."
 )
 LICENSE_TEXT = (
@@ -49,14 +52,14 @@ LICENSE_TEXT = (
     "This license is available with a FAQ at: https://openfontlicense.org"
 )
 LICENSE_URL = "https://openfontlicense.org"
-VENDOR_URL = "https://github.com/nikolaikushner/nikush-serif"
+VENDOR_URL = "https://github.com/nikolaikushner/piaro-serif"
 
 # --------------------------------------------------------------------------
-# DESIGN: what makes Nikush Serif a face for learning on small screens.
+# DESIGN: what makes Piaro Serif a face for learning on small screens.
 # --------------------------------------------------------------------------
 DESIGN = {
     # Weight. "src" is the position in the upstream weight axis, "axis" is what
-    # Nikush Serif exposes. Regular starts a little heavier so thin strokes hold
+    # Piaro Serif exposes. Regular starts a little heavier so thin strokes hold
     # up on phone screens, and the four weights step evenly (upstream jumps
     # sharply between 400 and 500).
     "wght": {"src": (420, 420, 720), "axis": (400, 400, 700)},
@@ -70,6 +73,17 @@ DESIGN = {
     # they are what learners expect in dates, prices and exercises. Old-style
     # figures stay available through the `onum` feature.
     "lining_figures": True,
+    # Look-alikes. Learners must never have to guess between 1, I and l, or
+    # between 0 and O. The one gets a long, drooping flag and loses the serif-like
+    # overhang on its right; the zero becomes a clear oval (86% of its width)
+    # while its strokes keep their thickness.
+    "one_flag_droop": 95,
+    "one_flag_reach": 0.2,
+    "zero_width": 0.86,
+    # Arrows. Typing -> or <- gives a real arrow, handy for "word -> translation".
+    # It is its own feature (calt), so it can be switched off without losing
+    # the fi and fl ligatures.
+    "arrows": {("hyphen", "greater"): "arrowright", ("less", "hyphen"): "arrowleft"},
 }
 
 WEIGHTS = [(400, "Regular"), (500, "Medium"), (600, "SemiBold"), (700, "Bold")]
@@ -94,8 +108,8 @@ WEB_SUBSETS = {
 # Web subsets carry the features text on a page actually uses; small caps,
 # superscripts and the like stay in the full files.
 WEB_FEATURES = [
-    "ccmp", "locl", "rvrn", "kern", "mark", "mkmk", "liga", "case",
-    "lnum", "onum", "pnum", "tnum", "ss01",
+    "ccmp", "locl", "rvrn", "kern", "mark", "mkmk", "liga", "calt", "case",
+    "lnum", "onum", "pnum", "tnum", "ss01", "ss04",
 ]
 
 DIGITS = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine"]
@@ -159,7 +173,7 @@ def lining_figures_default(font: TTFont) -> None:
 
 
 def recut_weight(font: TTFont) -> None:
-    """Re-cut the weight range, then expose it under Nikush Serif's own axis values."""
+    """Re-cut the weight range, then expose it under Piaro Serif's own axis values."""
     instancer.instantiateVariableFont(font, {"wght": DESIGN["wght"]["src"]}, inplace=True, optimize=True)
     # Linear interpolation between the new ends: drop upstream's axis bending.
     if "avar" in font:
@@ -230,6 +244,111 @@ def add_tracking(font: TTFont, amount: int) -> None:
                     for g, rec in zip(st.Coverage.glyphs, st.EntryExitRecord):
                         shift(rec.EntryAnchor, g)
                         shift(rec.ExitAnchor, g)
+
+
+def reshape(font: TTFont, name: str, edit, keep_advance: bool) -> None:
+    """Redraw one glyph in every weight. `edit(points, ends)` returns the new points of one master."""
+    glyph, hmtx = font["glyf"][name], font["hmtx"]
+    (tv,) = font["gvar"].variations[name]  # one weight axis: a single set of deltas
+    count = len(glyph.coordinates)
+    ends = list(glyph.endPtsOfContours)
+    advance = hmtx[name][0]
+    masters = []
+    for scale in (0, 1):  # default (Regular) and the far end of the weight axis (Bold)
+        pts = [(x + scale * tv.coordinates[i][0], y + scale * tv.coordinates[i][1])
+               for i, (x, y) in enumerate(glyph.coordinates)]
+        adv = advance + scale * tv.coordinates[count + 1][0]
+        left, right = min(x for x, _ in pts), adv - max(x for x, _ in pts)
+        new = edit(pts, ends)
+        if keep_advance:  # tabular figures: same width, drawing centred as before
+            dx = (adv - (max(x for x, _ in new) + min(x for x, _ in new))) / 2 - (adv - (max(x for x, _ in pts) + min(x for x, _ in pts))) / 2
+        else:  # proportional figures: keep the side bearings, let the width follow
+            dx = left - min(x for x, _ in new)
+            adv = max(x for x, _ in new) + dx + right
+        masters.append(([(round(x + dx), round(y)) for x, y in new], round(adv)))
+    (base, base_adv), (far, far_adv) = masters
+    for i, pt in enumerate(base):
+        glyph.coordinates[i] = pt
+    tv.coordinates = [(fx - bx, fy - by) for (bx, by), (fx, fy) in zip(base, far)] + [
+        (0, 0), (far_adv - base_adv, 0), (0, 0), (0, 0)]
+    glyph.recalcBounds(font["glyf"])
+    hmtx[name] = (base_adv, glyph.xMin)
+
+
+def clear_one(pts, ends):
+    """Give the figure one a long drooping flag and remove the overhang on its right."""
+    height = max(y for _, y in pts)
+    band = [(x, y) for x, y in pts if 0.25 * height < y < 0.8 * height]
+    stem_left = min(x for x, _ in band)
+    stem_right = max(x for x, y in band if y > 0.5 * height)
+    tip = min(x for x, y in pts if y > 0.72 * height)
+    droop, reach = DESIGN["one_flag_droop"], DESIGN["one_flag_reach"]
+    out = []
+    for x, y in pts:
+        if y > 0.72 * height and x < stem_left:  # the flag
+            t = (stem_left - x) / (stem_left - tip)
+            x, y = x - reach * (stem_left - x), y - droop * t
+        elif y > 0.72 * height and x > stem_right:  # the overhang
+            x = stem_right + (x - stem_right) * 0.08
+        out.append((x, y))
+    return out
+
+
+def narrow_zero(pts, ends):
+    """Squeeze the zero into an oval without thinning its strokes."""
+    contours, start = [], 0
+    for end in ends:
+        contours.append(list(range(start, end + 1)))
+        start = end + 1
+    box = lambda idx: (min(pts[i][0] for i in idx), max(pts[i][0] for i in idx))
+    outer, inner = sorted(contours, key=lambda idx: box(idx)[0] - box(idx)[1])
+    (o0, o1), (i0, i1) = box(outer), box(inner)
+    cx, a = (o0 + o1) / 2, (o1 - o0) / 2
+    ci, b = (i0 + i1) / 2, (i1 - i0) / 2
+    s = DESIGN["zero_width"]
+    inner_scale = (a * s - (a - b)) / b
+    out = list(pts)
+    for i in outer:
+        out[i] = (cx + (pts[i][0] - cx) * s, pts[i][1])
+    for i in inner:
+        out[i] = (cx + (ci - cx) * s + (pts[i][0] - ci) * inner_scale, pts[i][1])
+    return out
+
+
+def clear_look_alikes(font: TTFont) -> None:
+    for name, edit in (("one", clear_one), ("zero", narrow_zero)):
+        for suffix, tabular in ((".lf", False), (".tf", True)):
+            if name + suffix in font["glyf"].glyphs:
+                reshape(font, name + suffix, edit, keep_advance=tabular)
+    if "HVAR" in font:  # advance widths changed: rebuild their variation table from the outlines
+        del font["HVAR"]
+    add_HVAR(font)
+
+
+def add_arrows(font: TTFont) -> None:
+    """Turn -> and <- into arrows through a `calt` feature that is on by default."""
+    gsub = font["GSUB"].table
+    glyphs = set(font.getGlyphOrder())
+    pairs = {k: v for k, v in DESIGN["arrows"].items() if set(k) | {v} <= glyphs}
+    if not pairs:
+        return
+    lookup = otl.buildLookup([otl.buildLigatureSubstSubtable(pairs)])
+    gsub.LookupList.Lookup.append(lookup)
+    gsub.LookupList.LookupCount = len(gsub.LookupList.Lookup)
+    record = ot.FeatureRecord()
+    record.FeatureTag = "calt"
+    record.Feature = ot.Feature()
+    record.Feature.FeatureParams = None
+    record.Feature.LookupListIndex = [len(gsub.LookupList.Lookup) - 1]
+    record.Feature.LookupCount = 1
+    gsub.FeatureList.FeatureRecord.append(record)
+    gsub.FeatureList.FeatureCount = len(gsub.FeatureList.FeatureRecord)
+    index = gsub.FeatureList.FeatureCount - 1
+    for script in gsub.ScriptList.ScriptRecord:
+        systems = [script.Script.DefaultLangSys] + [r.LangSys for r in script.Script.LangSysRecord]
+        for langsys in filter(None, systems):
+            langsys.FeatureIndex.append(index)
+            langsys.FeatureCount = len(langsys.FeatureIndex)
 
 
 def glyph_top(font: TTFont, chars: str) -> int:
@@ -336,6 +455,8 @@ def build_one(src: Path, italic: bool) -> Path:
     recut_weight(font)
     rescale(font)
     add_tracking(font, DESIGN["tracking"])
+    clear_look_alikes(font)
+    add_arrows(font)
     set_names(font, italic)
     set_metrics(font, italic)
     set_rendering(font)
@@ -383,7 +504,7 @@ def main() -> int:
         print(f"built {out.relative_to(ROOT)}  {out.stat().st_size / 1024:.0f} KB")
         css += build_web(out, italic)
     header = f"/* {FAMILY} {VERSION} — SIL Open Font License 1.1 */\n\n"
-    (OUT_WEB / "nikush-serif.css").write_text(header + "\n".join(css))
+    (OUT_WEB / "piaro-serif.css").write_text(header + "\n".join(css))
     for f in sorted(OUT_WEB.glob("*.woff2")):
         print(f"  {f.relative_to(ROOT)}  {f.stat().st_size / 1024:.0f} KB")
     return 0
