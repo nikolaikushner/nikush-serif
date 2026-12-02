@@ -11,6 +11,7 @@ Outputs:
     fonts/variable/PiaroSerif[wght].ttf
     fonts/variable/PiaroSerif-Italic[wght].ttf
     fonts/webfonts/*.woff2 + fonts/webfonts/piaro-serif.css
+    fonts/webfonts/PiaroSerif.text.woff2 (one file: Latin, Latin Extended, Cyrillic)
 """
 from __future__ import annotations
 
@@ -111,6 +112,10 @@ WEB_SUBSETS = {
     "latin": "U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, "
     "U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD",
 }
+
+# One-file web bundles, for tools that cannot split a family by unicode-range.
+# "text" covers the Latin and Cyrillic languages most sites need.
+WEB_BUNDLES = {"text": ["latin", "latin-ext", "cyrillic"]}
 
 # Web subsets carry the features text on a page actually uses; small caps,
 # superscripts and the like stay in the full files.
@@ -554,6 +559,13 @@ def build_web(ttf: Path, italic: bool) -> list[str]:
     full.flavor = "woff2"
     full.save(OUT_WEB / f"{stem}.woff2")
     have = set(full.getBestCmap())
+
+    for label, parts in WEB_BUNDLES.items():
+        wanted = set().union(*(parse_ranges(WEB_SUBSETS[p]) for p in parts)) & have
+        font = TTFont(ttf)
+        subset(font, wanted, WEB_FEATURES)
+        font.flavor = "woff2"
+        font.save(OUT_WEB / f"{stem}.{label}.woff2")
 
     css = []
     for label, spec in WEB_SUBSETS.items():

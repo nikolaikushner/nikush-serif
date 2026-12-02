@@ -67,8 +67,8 @@ import localFont from "next/font/local";
 
 export const piaroSerif = localFont({
   src: [
-    { path: "./fonts/PiaroSerif.woff2", style: "normal" },
-    { path: "./fonts/PiaroSerif-Italic.woff2", style: "italic" },
+    { path: "./fonts/PiaroSerif.text.woff2", style: "normal" },
+    { path: "./fonts/PiaroSerif-Italic.text.woff2", style: "italic" },
   ],
   weight: "400 700",
   display: "swap",
@@ -76,9 +76,11 @@ export const piaroSerif = localFont({
 });
 ```
 
-The unsplit `PiaroSerif.woff2` / `PiaroSerif-Italic.woff2` files (about 125 KB
-each) carry every glyph and feature; use them when your tooling does its own
-subsetting.
+When your tooling cannot split a family by `unicode-range` (as with
+`next/font/local`), use the one-file text bundle `PiaroSerif.text.woff2` /
+`PiaroSerif-Italic.text.woff2` (about 72 KB each): Latin, Latin Extended and
+Cyrillic with the text features. The unsplit `PiaroSerif.woff2` /
+`PiaroSerif-Italic.woff2` files (about 125 KB each) carry every glyph and feature.
 
 ### iOS, Android, desktop
 

@@ -1,5 +1,9 @@
 FONTLOG for Piaro Serif
 
+0.230 (2026-12-02), build addition
+- New one-file web bundles PiaroSerif.text.woff2 and PiaroSerif-Italic.text.woff2
+  (Latin, Latin Extended, Cyrillic). The fonts themselves are unchanged.
+
 0.230 (2026-12-02)
 - Signature detail: the Cyrillic breve (on u-short, i-short and related letters)
   is redrawn as a pen flick, thin on the left and swelling to the right, in
