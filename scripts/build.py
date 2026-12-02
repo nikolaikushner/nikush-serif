@@ -1,29 +1,28 @@
 #!/usr/bin/env python3
-"""Build Nikush Serif from its upstream base.
+"""Build Nikush Serif.
 
-Nikush Serif is derived from Source Serif 4 (Adobe, SIL OFL 1.1). This script is
-the whole "source" of the family: it reads the upstream variable fonts in
-sources/upstream/ and applies every design decision listed in DESIGN below,
-so the result is reproducible from a clean checkout.
+This script is the whole "source" of the family: it reads the upstream
+variable fonts in sources/upstream/ and applies every design decision listed
+in DESIGN below, so the result is reproducible from a clean checkout.
 
     python3 scripts/build.py
 
 Outputs:
-    fonts/variable/NikushSerif[opsz,wght].ttf
-    fonts/variable/NikushSerif-Italic[opsz,wght].ttf
+    fonts/variable/NikushSerif[wght].ttf
+    fonts/variable/NikushSerif-Italic[wght].ttf
     fonts/webfonts/*.woff2 + fonts/webfonts/nikush-serif.css
 """
 from __future__ import annotations
 
-import math
 import os
 import sys
 from pathlib import Path
 
 # Reproducible builds: fontTools stamps head.modified from this when set.
-# 1796083200 = 2026-12-01T00:00:00Z, the 0.100 release date.
-os.environ.setdefault("SOURCE_DATE_EPOCH", "1796083200")
+# 1796169600 = 2026-12-02T00:00:00Z, the 0.200 release date.
+os.environ.setdefault("SOURCE_DATE_EPOCH", "1796169600")
 
+from fontTools.misc.timeTools import timestampSinceEpoch
 from fontTools.otlLib.builder import buildStatTable
 from fontTools.subset import Options, Subsetter
 from fontTools.ttLib import TTFont, newTable
@@ -31,67 +30,49 @@ from fontTools.ttLib.scaleUpem import scale_upem
 from fontTools.ttLib.tables import ttProgram
 from fontTools.ttLib.tables._f_v_a_r import NamedInstance
 from fontTools.varLib import instancer
-from fontTools.varLib.hvar import add_HVAR
 
 ROOT = Path(__file__).resolve().parent.parent
-UPSTREAM = ROOT / "sources" / "upstream" / "source-serif-4"
-GEORGIAN_SRC = ROOT / "sources" / "upstream" / "noto-serif-georgian" / "NotoSerifGeorgian[wdth,wght].ttf"
+UPSTREAM = ROOT / "sources" / "upstream" / "alegreya"
 OUT_VAR = ROOT / "fonts" / "variable"
 OUT_WEB = ROOT / "fonts" / "webfonts"
 
 FAMILY = "Nikush Serif"
 PS_FAMILY = "NikushSerif"
-VERSION = "0.110"
+VERSION = "0.200"
 VENDOR = "NKSH"
 COPYRIGHT = (
     "Copyright 2026 The Nikush Serif Project Authors (https://github.com/nikolaikushner/nikush-serif). "
-    "Portions Copyright 2014 - 2023 Adobe (http://www.adobe.com/). "
-    "Georgian portions Copyright 2022 The Noto Project Authors (https://github.com/notofonts/georgian)."
-)
-DESIGNER = (
-    "Nikolai Kushner. Based on Source Serif 4 by Frank Grießhammer (Adobe); "
-    "Georgian from Noto Serif Georgian (The Noto Project Authors)."
+    "Portions Copyright 2011 The Alegreya Project Authors (https://github.com/huertatipografica/Alegreya)."
 )
 LICENSE_TEXT = (
     "This Font Software is licensed under the SIL Open Font License, Version 1.1. "
     "This license is available with a FAQ at: https://openfontlicense.org"
 )
 LICENSE_URL = "https://openfontlicense.org"
-VENDOR_URL = "https://vibenglish.app"
+VENDOR_URL = "https://github.com/nikolaikushner/nikush-serif"
 
 # --------------------------------------------------------------------------
-# DESIGN: how Nikush Serif differs from its base.
-#
-# Each axis is re-cut from the upstream design space. "src" values are
-# positions in Source Serif 4's own axes; "axis" values are what Nikush Serif
-# exposes. The range between them is interpolated linearly.
+# DESIGN: what makes Nikush Serif a face for learning on small screens.
 # --------------------------------------------------------------------------
 DESIGN = {
-    # Sturdier text weight: Regular starts from a slightly heavier cut than
-    # upstream Regular so it holds up on phone screens, and the four weights
-    # step evenly (upstream jumps sharply between 600 and 700).
-    "wght": {"src": (430, 430, 700), "axis": (400, 400, 700)},
-    # Calmer optical range: the display end stops well short of upstream's
-    # hairline display cut, so headings keep moderate contrast; the default
-    # (body text) sits a little toward the caption cut for a taller x-height.
-    "opsz": {"src": (9, 17, 32), "axis": (8, 16, 48)},
-    # Everything is drawn larger on the body: cap height 670 -> 700.
-    "scale": 700 / 670,
+    # Weight. "src" is the position in the upstream weight axis, "axis" is what
+    # Nikush Serif exposes. Regular starts a little heavier so thin strokes hold
+    # up on phone screens, and the four weights step evenly (upstream jumps
+    # sharply between 400 and 500).
+    "wght": {"src": (420, 420, 720), "axis": (400, 400, 700)},
+    # Size on the body. Letters are drawn 8% larger, so lowercase reads bigger
+    # at the same font size: x-height 452 -> 488, cap height 637 -> 688.
+    "scale": 1.08,
+    # Letter spacing, in font units added to every letter. Slightly open
+    # spacing keeps letters apart at small sizes.
+    "tracking": 8,
+    # Figures. Lining figures (all the same height) are the default, because
+    # they are what learners expect in dates, prices and exercises. Old-style
+    # figures stay available through the `onum` feature.
+    "lining_figures": True,
 }
-
-# Georgian comes from Noto Serif Georgian (OFL), fitted to Nikush Serif:
-GEORGIAN = {
-    # Noto weights whose average stroke matches Nikush 400 and 700 after scaling.
-    "wght": (377, 377, 628),
-    # Georgian round letters (548 with overshoot) brought to Nikush's x-height (519).
-    "scale": 519 / 548,
-    # Georgian has no italic tradition: the italic gets it slanted to Nikush's 12 degrees.
-    "italic_angle": 12.0,
-}
-GEORGIAN_RANGES = [(0x10A0, 0x10FF), (0x1C90, 0x1CBF), (0x2D00, 0x2D2F)]
 
 WEIGHTS = [(400, "Regular"), (500, "Medium"), (600, "SemiBold"), (700, "Bold")]
-OPSZ_STOPS = [(8, "8pt"), (16, "16pt"), (48, "48pt")]
 
 # Latin + Cyrillic. Greek is dropped, apart from a few signs used as symbols.
 GREEK = set(range(0x370, 0x400)) | set(range(0x1F00, 0x2000))
@@ -106,10 +87,18 @@ WEB_SUBSETS = {
     "latin-ext": "U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, "
     "U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, "
     "U+2C60-2C7F, U+A720-A7FF",
-    "georgian": "U+0589, U+10A0-10FF, U+1C90-1CBA, U+1CBD-1CBF, U+205A, U+2D00-2D2F, U+2E31",
     "latin": "U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, "
     "U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD",
 }
+
+# Web subsets carry the features text on a page actually uses; small caps,
+# superscripts and the like stay in the full files.
+WEB_FEATURES = [
+    "ccmp", "locl", "rvrn", "kern", "mark", "mkmk", "liga", "case",
+    "lnum", "onum", "pnum", "tnum", "ss01",
+]
+
+DIGITS = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine"]
 
 
 def parse_ranges(spec: str) -> set[int]:
@@ -118,14 +107,6 @@ def parse_ranges(spec: str) -> set[int]:
         lo, _, hi = part.strip().partition("-")
         out.update(range(int(lo, 16), int(hi or lo, 16) + 1))
     return out
-
-
-# Web subsets carry the features text on a page actually uses; small caps,
-# superscripts and the like stay in the full files.
-WEB_FEATURES = [
-    "ccmp", "locl", "kern", "mark", "mkmk", "liga", "case",
-    "lnum", "onum", "pnum", "tnum", "zero", "ss01", "ss02", "ss03",
-]
 
 
 def subset(font: TTFont, unicodes: set[int], features: list[str] | None = None) -> None:
@@ -143,10 +124,43 @@ def subset(font: TTFont, unicodes: set[int], features: list[str] | None = None) 
     sub.subset(font)
 
 
-def recut_axes(font: TTFont) -> None:
-    """Re-cut the design space, then expose it under Nikush Serif's own axis values."""
-    limits = {tag: DESIGN[tag]["src"] for tag in ("wght", "opsz")}
-    instancer.instantiateVariableFont(font, limits, inplace=True, optimize=True)
+def lining_figures_default(font: TTFont) -> None:
+    """Make 0-9 produce lining figures, and keep every figure feature working from them."""
+    lining = {d: f"{d}.lf" for d in DIGITS}
+    for table in font["cmap"].tables:
+        if table.isUnicode():
+            for i, d in enumerate(DIGITS):
+                table.cmap[0x30 + i] = lining[d]
+
+    def widen(coverage) -> None:
+        if coverage is None or not set(DIGITS) & set(coverage.glyphs):
+            return
+        glyphs = set(coverage.glyphs) | {lining[d] for d in DIGITS if d in coverage.glyphs}
+        coverage.glyphs = sorted(glyphs, key=font.getGlyphID)
+
+    # Superscripts, fractions, ordinals and the rest were written for the old
+    # default figures; teach them the new default too.
+    for lookup in font["GSUB"].table.LookupList.Lookup:
+        for st in lookup.SubTable:
+            st = getattr(st, "ExtSubTable", st)
+            mapping = getattr(st, "mapping", None)
+            if mapping is not None:
+                for d in DIGITS:
+                    if d in mapping and lining[d] not in mapping and mapping[d] != lining[d]:
+                        mapping[lining[d]] = mapping[d]
+            alternates = getattr(st, "alternates", None)
+            if alternates is not None:
+                for d in DIGITS:
+                    if d in alternates and lining[d] not in alternates:
+                        alternates[lining[d]] = [d] + [g for g in alternates[d] if g != lining[d]]
+            for attr in ("BacktrackCoverage", "InputCoverage", "LookAheadCoverage"):
+                for coverage in getattr(st, attr, None) or []:
+                    widen(coverage)
+
+
+def recut_weight(font: TTFont) -> None:
+    """Re-cut the weight range, then expose it under Nikush Serif's own axis values."""
+    instancer.instantiateVariableFont(font, {"wght": DESIGN["wght"]["src"]}, inplace=True, optimize=True)
     # Linear interpolation between the new ends: drop upstream's axis bending.
     if "avar" in font:
         del font["avar"]
@@ -160,54 +174,62 @@ def rescale(font: TTFont) -> None:
     font["head"].unitsPerEm = upem
 
 
-def add_georgian(font: TTFont, italic: bool) -> None:
-    """Merge Noto Serif Georgian's letters into the variable font, fitted in size and weight."""
-    geo = TTFont(GEORGIAN_SRC)
-    instancer.instantiateVariableFont(geo, {"wdth": 100, "wght": GEORGIAN["wght"]}, inplace=True)
-    if "avar" in geo:
-        del geo["avar"]
-    upem = geo["head"].unitsPerEm
-    scale_upem(geo, round(upem * GEORGIAN["scale"]))
+def add_tracking(font: TTFont, amount: int) -> None:
+    """Open the spacing: every letter gets `amount` units, half on each side."""
+    half = amount // 2
+    glyf, hmtx = font["glyf"], font["hmtx"]
+    spacing = {name for name in font.getGlyphOrder() if hmtx[name][0] > 0}
 
-    slant = math.tan(math.radians(GEORGIAN["italic_angle"])) if italic else 0.0
-    src_glyf, src_gvar, src_hmtx = geo["glyf"], geo["gvar"], geo["hmtx"]
-    glyf, gvar, hmtx = font["glyf"], font["gvar"], font["hmtx"]
-    order = list(font.getGlyphOrder())
-    classes = font["GDEF"].table.GlyphClassDef.classDefs
-    cmaps = [t for t in font["cmap"].tables if t.isUnicode()]
+    for name in font.getGlyphOrder():
+        if name not in spacing:
+            continue  # combining marks keep zero width and stay where they are
+        glyph = glyf[name]
+        if glyph.isComposite():
+            # Letters inside the composite have moved already; marks have not.
+            for component in glyph.components:
+                if component.glyphName not in spacing:
+                    component.x += half
+        elif glyph.numberOfContours > 0:
+            glyph.coordinates.translate((half, 0))
+        hmtx[name] = (hmtx[name][0] + amount, hmtx[name][1])
+    for name in font.getGlyphOrder():
+        glyph = glyf[name]
+        glyph.recalcBounds(glyf)
+        hmtx[name] = (hmtx[name][0], getattr(glyph, "xMin", 0) if glyph.numberOfContours else 0)
 
-    for cp, name in sorted(geo.getBestCmap().items()):
-        if not any(lo <= cp <= hi for lo, hi in GEORGIAN_RANGES):
-            continue
-        if name not in glyf:
-            glyph = src_glyf[name]
-            variations = src_gvar.variations.get(name, [])
-            if slant and glyph.numberOfContours > 0:
-                coords, ctrl = src_glyf._getCoordinatesAndControls(name, src_hmtx.metrics, None)
-                for tv in variations:
-                    tv.calcInferredDeltas(coords, ctrl.endPts)
-                    tv.coordinates = [
-                        None if d is None else (d[0] + d[1] * slant, d[1]) for d in tv.coordinates
-                    ]
-                glyph.coordinates.transform(((1, 0), (slant, 1)))
-                glyph.coordinates.toInt()
-            for tv in variations:
-                tv.roundDeltas()
-            glyph.recalcBounds(src_glyf)
-            glyf.glyphs[name] = glyph
-            gvar.variations[name] = variations
-            hmtx[name] = (src_hmtx[name][0], getattr(glyph, "xMin", 0))
-            classes[name] = 1
-            order.append(name)
-        for table in cmaps:
-            table.cmap[cp] = name
+    # Anchors live in the letter's own coordinates, so they move with it.
+    def shift(anchor, glyph_name) -> None:
+        if anchor is not None and glyph_name in spacing:
+            anchor.XCoordinate += half
 
-    font.setGlyphOrder(order)
-    glyf.glyphOrder = order
-    if "HVAR" in font:
-        del font["HVAR"]
-    add_HVAR(font)
-    font["OS/2"].recalcUnicodeRanges(font)
+    if "GPOS" in font:
+        for lookup in font["GPOS"].table.LookupList.Lookup:
+            for st in lookup.SubTable:
+                st = getattr(st, "ExtSubTable", st)
+                kind = type(st).__name__
+                if kind == "MarkBasePos":
+                    for g, rec in zip(st.MarkCoverage.glyphs, st.MarkArray.MarkRecord):
+                        shift(rec.MarkAnchor, g)
+                    for g, rec in zip(st.BaseCoverage.glyphs, st.BaseArray.BaseRecord):
+                        for anchor in rec.BaseAnchor:
+                            shift(anchor, g)
+                elif kind == "MarkLigPos":
+                    for g, rec in zip(st.MarkCoverage.glyphs, st.MarkArray.MarkRecord):
+                        shift(rec.MarkAnchor, g)
+                    for g, lig in zip(st.LigatureCoverage.glyphs, st.LigatureArray.LigatureAttach):
+                        for comp in lig.ComponentRecord:
+                            for anchor in comp.LigatureAnchor:
+                                shift(anchor, g)
+                elif kind == "MarkMarkPos":
+                    for g, rec in zip(st.Mark1Coverage.glyphs, st.Mark1Array.MarkRecord):
+                        shift(rec.MarkAnchor, g)
+                    for g, rec in zip(st.Mark2Coverage.glyphs, st.Mark2Array.Mark2Record):
+                        for anchor in rec.Mark2Anchor:
+                            shift(anchor, g)
+                elif kind == "CursivePos":
+                    for g, rec in zip(st.Coverage.glyphs, st.EntryExitRecord):
+                        shift(rec.EntryAnchor, g)
+                        shift(rec.ExitAnchor, g)
 
 
 def glyph_top(font: TTFont, chars: str) -> int:
@@ -219,12 +241,16 @@ def set_names(font: TTFont, italic: bool) -> None:
     name = font["name"]
     fvar = font["fvar"]
     style = "Italic" if italic else "Regular"
-    ps_prefix = PS_FAMILY + ("Italic" if italic else "")
 
     stale = {i.subfamilyNameID for i in fvar.instances}
     stale |= {i.postscriptNameID for i in fvar.instances if i.postscriptNameID != 0xFFFF}
     stale |= set(range(0, 26))
-    name.names = [n for n in name.names if n.nameID not in stale]
+    if "STAT" in font:
+        stat = font["STAT"].table
+        stale |= {v.ValueNameID for v in stat.AxisValueArray.AxisValue} if stat.AxisValueArray else set()
+        stale |= {stat.ElidedFallbackNameID}
+    keep_axis_names = {axis.axisNameID for axis in fvar.axes}
+    name.names = [n for n in name.names if n.nameID not in stale - keep_axis_names]
 
     def add(name_id: int, text: str) -> None:
         name.setName(text, name_id, 3, 1, 0x409)
@@ -237,18 +263,16 @@ def set_names(font: TTFont, italic: bool) -> None:
     add(5, f"Version {VERSION}")
     add(6, f"{PS_FAMILY}-{style}")
     add(8, "Nikolai Kushner")
-    add(9, DESIGNER)
     add(11, VENDOR_URL)
     add(13, LICENSE_TEXT)
     add(14, LICENSE_URL)
-    add(25, ps_prefix)
+    add(25, PS_FAMILY + ("Italic" if italic else ""))
 
-    opsz_default = DESIGN["opsz"]["axis"][1]
     fvar.instances = []
     for value, label in WEIGHTS:
         inst_name = label if not italic else ("Italic" if label == "Regular" else f"{label} Italic")
         inst = NamedInstance()
-        inst.coordinates = {"wght": value, "opsz": opsz_default}
+        inst.coordinates = {"wght": value}
         inst.subfamilyNameID = name.addMultilingualName({"en": inst_name}, minNameID=256)
         inst.postscriptNameID = name.addMultilingualName(
             {"en": f"{PS_FAMILY}-{inst_name.replace(' ', '')}"}, minNameID=256
@@ -259,9 +283,6 @@ def set_names(font: TTFont, italic: bool) -> None:
         dict(value=v, name=n, **({"flags": 0x2, "linkedValue": 700} if v == 400 else {}))
         for v, n in WEIGHTS
     ]
-    opsz_values = [
-        dict(value=v, name=n, **({"flags": 0x2} if v == opsz_default else {})) for v, n in OPSZ_STOPS
-    ]
     ital_value = (
         dict(value=1, name="Italic")
         if italic
@@ -270,7 +291,6 @@ def set_names(font: TTFont, italic: bool) -> None:
     buildStatTable(
         font,
         [
-            dict(tag="opsz", name="Optical Size", values=opsz_values),
             dict(tag="wght", name="Weight", values=wght_values),
             dict(tag="ital", name="Italic", values=[ital_value]),
         ],
@@ -292,6 +312,7 @@ def set_metrics(font: TTFont, italic: bool) -> None:
     head.macStyle = 0x02 if italic else 0
     major, _, minor = VERSION.partition(".")
     head.fontRevision = int(major) + int(minor) / 1000
+    head.created = timestampSinceEpoch(int(os.environ["SOURCE_DATE_EPOCH"]))
 
 
 def set_rendering(font: TTFont) -> None:
@@ -308,20 +329,19 @@ def set_rendering(font: TTFont) -> None:
 
 def build_one(src: Path, italic: bool) -> Path:
     font = TTFont(src)
+    if DESIGN["lining_figures"]:
+        lining_figures_default(font)
     keep = {cp for cp in font.getBestCmap() if cp not in GREEK or cp in GREEK_KEEP}
     subset(font, keep)
-    recut_axes(font)
+    recut_weight(font)
     rescale(font)
-    add_georgian(font, italic)
+    add_tracking(font, DESIGN["tracking"])
     set_names(font, italic)
     set_metrics(font, italic)
     set_rendering(font)
 
     OUT_VAR.mkdir(parents=True, exist_ok=True)
-    out = OUT_VAR / f"{PS_FAMILY}{'-Italic' if italic else ''}[opsz,wght].ttf"
-    from fontTools.misc.timeTools import timestampSinceEpoch
-
-    font["head"].created = timestampSinceEpoch(int(os.environ["SOURCE_DATE_EPOCH"]))
+    out = OUT_VAR / f"{PS_FAMILY}{'-Italic' if italic else ''}[wght].ttf"
     font.save(out)
     return out
 
@@ -358,7 +378,7 @@ def build_web(ttf: Path, italic: bool) -> list[str]:
 
 def main() -> int:
     css: list[str] = []
-    for file, italic in (("SourceSerif4Variable-Roman.ttf", False), ("SourceSerif4Variable-Italic.ttf", True)):
+    for file, italic in (("Alegreya[wght].ttf", False), ("Alegreya-Italic[wght].ttf", True)):
         out = build_one(UPSTREAM / file, italic)
         print(f"built {out.relative_to(ROOT)}  {out.stat().st_size / 1024:.0f} KB")
         css += build_web(out, italic)

@@ -1,23 +1,36 @@
 # Nikush Serif
 
-A sturdy, calm serif for reading and learning on screens. Made for
-[vibenglish.app](https://vibenglish.app) by Nikolai Kushner (NIKolai + kUSHner),
-free for anyone to use.
+A calm, warm serif for texts and learning: made for reading long passages and
+educational material on screens, especially phones. By Nikolai Kushner
+(NIKolai + kUSHner), free for anyone to use.
 
 ![Nikush Serif specimen](docs/specimen.png)
 
 - **Languages:** English, Belarusian (Ў ў, І і, ʼ), Ukrainian (Ґ ґ, Є є, І і, Ї ї, ʼ),
   Polish (Ą ą, Ć ć, Ę ę, Ł ł, Ń ń, Ó ó, Ś ś, Ź ź, Ż ż), Russian, plus most other
   languages written in Latin (including Vietnamese) or Cyrillic (Bulgarian, Serbian,
-  Macedonian, Kazakh and more), and Georgian (Mkhedruli letters and Mtavruli capitals)
-- **Styles:** Roman and Italic, each a variable font
-- **Axes:** weight `wght` 400–700 · optical size `opsz` 8–48
+  Macedonian, Kazakh and more)
+- **Styles:** Roman and a true Italic, each a variable font
+- **Axis:** weight `wght` 400–700
 - **Named weights:** Regular 400, Medium 500, SemiBold 600, Bold 700
-- **Features:** kerning, ligatures, lining / old-style / tabular / proportional
-  figures, slashed zero, fractions, superscripts, small caps (roman), case-sensitive
-  forms, Bulgarian (`ss01`, `locl` for `bg`) and Serbian/Macedonian (`ss02`, `locl`
-  for `sr`/`mk`) Cyrillic forms
+- **Features:** kerning, ligatures, lining figures by default with old-style (`onum`)
+  and tabular (`tnum`) alternatives, fractions, superscripts, small caps,
+  case-sensitive forms
 - **License:** [SIL Open Font License 1.1](OFL.txt)
+
+## Made for learning
+
+| Choice | Why it helps a learner |
+|---|---|
+| Low contrast, sturdy strokes | Thin lines do not fade on a phone screen or in low light |
+| Large lowercase | Letters read bigger at the same font size |
+| Slightly open spacing | Letters stay apart at small sizes, so word shapes are easier to scan |
+| Even weight steps | Regular, Medium, SemiBold and Bold form a clear hierarchy for words, rules and headings |
+| Lining figures by default | Dates, prices and exercise numbers look the way learners expect |
+| A true italic | Examples and translations stand apart from the main text |
+
+Each of these is a number in the `DESIGN` table at the top of
+[`scripts/build.py`](scripts/build.py).
 
 ## Use it
 
@@ -30,14 +43,16 @@ Copy `fonts/webfonts/` into your site and include the stylesheet:
 ```
 
 ```css
-body { font-family: "Nikush Serif", Georgia, serif; font-optical-sizing: auto; }
+body { font-family: "Nikush Serif", Georgia, serif; }
 ```
 
 The stylesheet splits each style into `latin`, `latin-ext`, `cyrillic`,
-`cyrillic-ext`, `georgian` and `vietnamese` files with `unicode-range`, so a page only
-downloads the scripts it shows (about 100 KB for English, 175 KB for English
-and Russian). Browsers set the optical size from the font size on their own;
-override it with `font-variation-settings: "opsz" 32` when needed.
+`cyrillic-ext` and `vietnamese` files with `unicode-range`, so a page only
+downloads the scripts it shows: about 40 KB for English, 60 KB for English with
+Belarusian, Russian or Ukrainian.
+
+Old-style figures: `font-variant-numeric: oldstyle-nums`. Tabular figures for
+tables and scores: `font-variant-numeric: tabular-nums`.
 
 **Next.js** (`next/font/local`):
 
@@ -51,16 +66,17 @@ export const nikushSerif = localFont({
   ],
   weight: "400 700",
   display: "swap",
-  variable: "--font-display",
+  variable: "--font-serif",
 });
 ```
 
-The unsplit `NikushSerif.woff2` / `NikushSerif-Italic.woff2` files carry every
-glyph and feature; use them when your tooling does its own subsetting.
+The unsplit `NikushSerif.woff2` / `NikushSerif-Italic.woff2` files (about 125 KB
+each) carry every glyph and feature; use them when your tooling does its own
+subsetting.
 
 ### iOS, Android, desktop
 
-Use the variable TTFs in `fonts/variable/`:
+Use the variable TTFs in `fonts/variable/` (about 300 KB each):
 
 - **iOS / macOS:** add both files to the app target and list them under
   `UIAppFonts` (Fonts provided by application). In SwiftUI,
@@ -80,43 +96,8 @@ If something cannot read variable fonts, cut fixed weights from the variable
 file:
 
 ```sh
-fonttools varLib.instancer "fonts/variable/NikushSerif[opsz,wght].ttf" wght=500 opsz=16 -o NikushSerif-Medium.ttf
+fonttools varLib.instancer "fonts/variable/NikushSerif[wght].ttf" wght=500 -o NikushSerif-Medium.ttf
 ```
-
-## Design
-
-Nikush Serif starts from [Source Serif 4](https://github.com/adobe-fonts/source-serif)
-by Frank Grießhammer for Adobe, a transitional serif with very complete Latin and
-Cyrillic, kerning and an optical-size axis. It changes the design toward a
-steadier, more even text face:
-
-| | Source Serif 4 | Nikush Serif |
-|---|---|---|
-| Size on the body (cap height) | 670 | 700, so it matches Literata and other screen serifs at the same `font-size` |
-| Regular | thinner text weight | starts from upstream 430: firmer strokes on phone screens |
-| Weight steps | uneven (a large jump from 600 to 700) | even, linear steps from 400 to 700 |
-| Display contrast | hairline display cut at 60 pt | stops at a moderate-contrast cut, so headlines stay calm |
-| Optical-size default | 20 | 16 (the text cut), mapped to the 8–48 range |
-| Vertical metrics | differ by platform | one set (typo = hhea = win, `USE_TYPO_METRICS`): same line box everywhere |
-| Coverage | + Greek | Latin, Cyrillic and Georgian; no Greek |
-
-Every change is a number in the `DESIGN` table at the top of
-[`scripts/build.py`](scripts/build.py).
-
-### Georgian
-
-The Georgian letters come from [Noto Serif Georgian](https://github.com/notofonts/georgian)
-by the Noto Project Authors (also SIL OFL 1.1), merged into both variable fonts and
-fitted to Nikush Serif:
-
-- **Size:** scaled to 94.7% so Georgian round letters sit at Nikush's x-height.
-- **Weight:** Noto weights 377–628 are mapped onto Nikush 400–700, so the average
-  stroke matches the Latin and Cyrillic at every weight.
-- **Italic:** Georgian has no italic tradition, so the italic font carries the upright
-  Georgian slanted to the same 12°.
-- Georgian follows the weight axis but not optical size, and has no kerning of its own.
-
-The numbers are in the `GEORGIAN` table in [`scripts/build.py`](scripts/build.py).
 
 ## Build
 
@@ -129,15 +110,15 @@ python3 scripts/build.py      # fonts/variable/ and fonts/webfonts/
 python3 scripts/specimen.py   # docs/specimen.png
 ```
 
-The upstream fonts it reads are in `sources/upstream/`: Source Serif 4.005
-(variable TTFs from the `release` branch) and Noto Serif Georgian 2.003 (variable
-TTF from `google/fonts`).
+The build reads the upstream fonts in `sources/upstream/` and is reproducible:
+the same sources always give the same files.
 
 ## License
 
 Nikush Serif is licensed under the [SIL Open Font License 1.1](OFL.txt): use it in
 apps, websites, documents and logos, embed it, bundle it, modify it. You may not
 sell the font files on their own, and modified versions must be released under
-the OFL and must not be called "Nikush Serif" or "Source".
+the OFL and must not be called "Nikush Serif". Copyright notices are in
+[OFL.txt](OFL.txt).
 
 The build scripts are licensed under the [MIT License](scripts/LICENSE).

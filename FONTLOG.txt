@@ -1,5 +1,18 @@
 FONTLOG for Nikush Serif
 
+0.200 (2026-12-02)
+- Rebuilt on a new upstream (Alegreya 2.009, OFL 1.1) for a warmer, calligraphic
+  text face with sturdy wedge serifs; Source Serif 4 is no longer used.
+- One variable axis: weight 400-700 (the optical-size axis is gone).
+- Tuned for learning on small screens: letters 8% larger on the body, a slightly
+  heavier Regular, even weight steps, slightly open spacing, lining figures by
+  default (old-style figures through the onum feature).
+- Files are about three times smaller.
+
+0.120 (2026-12-02)
+- Removed Georgian again to keep the fonts small; the family covers Latin and
+  Cyrillic. The Noto Serif Georgian source is no longer part of the project.
+
 0.110 (2026-12-01)
 - Added Georgian (Mkhedruli, Mtavruli capitals, Nuskhuri and Asomtavruli) from
   Noto Serif Georgian 2.003 (The Noto Project Authors, OFL 1.1): scaled to 94.7%
